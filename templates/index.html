@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:0;font:15px/1.7 'IBM Plex Sans Arabic',Tahoma,sans-serif;background:#f6faf7;color:#14261c}
 header{background:#fff;border-bottom:3px solid #157a43;padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .brand{display:inline-flex;align-items:center;margin-inline-end:auto;text-decoration:none}
-.brand-logo{height:38px;width:auto;display:block;object-fit:contain}
+.brand-logo{height:52px;width:auto;display:block;object-fit:contain}
 h1{margin:0;font-size:1.4rem;color:#157a43;margin-inline-end:auto}h2{margin:0 0 10px;font-size:1rem;color:#0f5c32}
 main{max-width:1300px;margin:auto;padding:20px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr)}
 .card{background:#fff;border:1px solid #d8e8de;border-radius:12px;padding:16px;min-width:0;grid-column:span 12}
@@ -19,7 +19,7 @@ button{background:#157a43;border-color:#157a43;color:#fff;font-weight:600;cursor
 #log{height:280px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
 .msg{white-space:pre-wrap;padding:8px 14px;border-radius:12px;max-width:85%;background:#eaf5ee;align-self:flex-end}.me{background:#157a43;color:#fff;align-self:flex-start}
 .row{display:flex;gap:8px}#q{flex:1;min-width:0}small{color:#56705f;display:block}
-@media(max-width:900px){.kpi{grid-column:span 6}.map,.side{grid-column:span 12}}
+@media(max-width:900px){.kpi{grid-column:span 6}.map,.side{grid-column:span 12}.brand-logo{height:42px}}
 </style></head><body>
 <header><a class="brand" href="/" aria-label="UrbanSense AI"><img src="{{ url_for('static', filename='images/urbansense-logo.png') }}" alt="UrbanSense AI" class="brand-logo"></a><select id="city" aria-label="المدينة"></select><label>تاريخ صورة القمر <input type="date" id="date" value="2026-08-01"></label></header>
 <main>
