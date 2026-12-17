@@ -1,0 +1,91 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>UrbanSense AI</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.7 'IBM Plex Sans Arabic',Tahoma,sans-serif;background:#f6faf7;color:#14261c}
+header{background:#fff;border-bottom:3px solid #157a43;padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{margin:0;font-size:1.4rem;color:#157a43;margin-inline-end:auto}h2{margin:0 0 10px;font-size:1rem;color:#0f5c32}
+main{max-width:1300px;margin:auto;padding:20px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr)}
+.card{background:#fff;border:1px solid #d8e8de;border-radius:12px;padding:16px;min-width:0;grid-column:span 12}
+.kpi{grid-column:span 3}.kpi span{color:#56705f;font-size:.85rem}.kpi b{display:block;font-size:1.8rem;color:#157a43}
+.map{grid-column:span 8}.side{grid-column:span 4}
+#map{height:480px;border-radius:8px;direction:ltr}svg{width:100%;direction:ltr}
+select,input,button{font:inherit;padding:7px 14px;border-radius:8px;border:1px solid #bcd6c5;background:#fff;color:inherit}
+button{background:#157a43;border-color:#157a43;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+#out{white-space:pre-wrap;margin-top:12px}
+.pin{width:28px;height:28px;background:#157a43;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px #0006}
+#log{height:280px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.msg{white-space:pre-wrap;padding:8px 14px;border-radius:12px;max-width:85%;background:#eaf5ee;align-self:flex-end}.me{background:#157a43;color:#fff;align-self:flex-start}
+.row{display:flex;gap:8px}#q{flex:1;min-width:0}small{color:#56705f;display:block}
+@media(max-width:900px){.kpi{grid-column:span 6}.map,.side{grid-column:span 12}}
+</style></head><body>
+<header><h1>UrbanSense AI</h1><select id="city" aria-label="المدينة"></select><label>تاريخ صورة القمر <input type="date" id="date" value="2026-08-01"></label></header>
+<main>
+<div class="card kpi"><span>حرارة السطح، صيف 2025</span><b id="now">—</b></div>
+<div class="card kpi"><span>المتوقع صيف <select id="year" aria-label="سنة التوقع"></select></span><b id="next">—</b></div>
+<div class="card kpi"><span>التغير كل 10 سنين</span><b id="rate">—</b></div>
+<div class="card kpi"><span>متوسط خطأ النموذج</span><b id="err">—</b></div>
+<section class="card map"><h2 id="place">خريطة الحرارة الحضرية</h2><div id="map"></div><small>اضغط على أي مكان في مصر. طبقة الخريطة بدقة 1 كم.</small></section>
+<section class="card side"><h2>اتجاه حرارة الصيف</h2><svg id="chart" viewBox="0 0 360 200"></svg><small>NASA POWER، دقة حوالي 50 كم. الخط المتقطع هو الاتجاه حتى 2030.</small></section>
+<section class="card"><h2>أسخن المناطق في المدينة المختارة</h2><button id="hot">اعرض القايمة</button><ol id="list"></ol><small>من صور MODIS لصيف 2026 بدقة 1 كم. مواقع الأحياء تقريبية. اضغط على أي حي يظهر على الخريطة.</small></section>
+<section class="card"><h2>التحليل الذكي والتوصيات</h2><button id="ask" disabled>حلّل الموقع المختار</button><div id="out" aria-live="polite"></div></section>
+<section class="card"><h2>المساعد الذكي</h2><div id="log" aria-live="polite"></div><div class="row"><input id="q" maxlength="500" placeholder="اسأل عن الموقع المختار… مثلا: أزرع إيه هنا؟"><button id="send" disabled>إرسال</button></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cities={'القاهرة':[30.044,31.236],'الإسكندرية':[31.2,29.919],'المنصورة':[31.041,31.379],'أسيوط':[27.18,31.184],'الأقصر':[25.687,32.64],'أسوان':[24.089,32.9]};
+const map=L.map('map').setView(cities['القاهرة'],11);
+const streets=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri'});
+const gibs=(id,n)=>L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${id}/default/{time}/GoogleMapsCompatible_Level${n}/{z}/{y}/{x}.png`,{time:$('date').value,maxNativeZoom:n,opacity:.6,attribution:'NASA GIBS'});
+const lst=gibs('MODIS_Terra_Land_Surface_Temp_Day',7).addTo(map),ndvi=gibs('MODIS_Terra_NDVI_8Day',9);
+L.control.layers({'شوارع':streets,'قمر صناعي':sat},{'حرارة السطح':lst,'الغطاء النباتي':ndvi},{collapsed:false}).addTo(map);
+$('date').onchange=()=>[lst,ndvi].forEach(l=>{l.options.time=$('date').value;l.redraw()});
+let sel,marker,data,seq=0,history=[];
+for(let y=2026;y<=2040;y++)$('year').add(new Option(y,y,y==2030,y==2030));
+function showYear(){
+  if(!data)return;
+  const v=data.forecasts?.[$('year').value]?.value;
+  $('next').textContent=v!=null?v+'°':'—';
+}
+$('year').onchange=showYear;
+
+function rich(el,t){el.textContent='';t.split('**').forEach((s,i)=>{const n=document.createElement(i%2?'b':'span');n.textContent=s;el.append(n)})}
+async function api(url,opt){const r=await fetch(url,opt),j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function load(lat,lon,name){
+const id=++seq;sel=null;data=null;history=[];$('log').textContent='';$('send').disabled=true;$('ask').disabled=true;$('out').textContent='';$('chart').innerHTML='';
+['now','next','rate','err'].forEach(k=>$(k).textContent='—');
+marker?marker.setLatLng([lat,lon]):marker=L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[28,28],iconAnchor:[14,34]})}).addTo(map);
+$('place').textContent='جاري تحميل البيانات…';
+try{
+const d=await api(`/api/climate?lat=${lat}&lon=${lon}`);if(id!==seq)return;
+sel={lat,lon};$('ask').disabled=false;$('send').disabled=false;$('place').textContent=name;
+$('now').textContent=d.latest[0]==2025?d.latest[1]+'°':'—';data=d;showYear();$('rate').textContent=d.perDecade+'°';$('err').textContent=d.error+'°';
+const all=d.series.map(a=>a[1]).concat(d.trendLine),lo=Math.min(...all)-.3,hi=Math.max(...all)+.3,X=y=>36+(y-2001)*10.8,Y=v=>175-(v-lo)/(hi-lo)*165;
+$('chart').innerHTML=`<polyline fill="none" stroke="#157a43" stroke-width="2.5" points="${d.series.map(a=>X(a[0])+','+Y(a[1]))}"/><line x1="${X(2001)}" y1="${Y(d.trendLine[0])}" x2="${X(2030)}" y2="${Y(d.trendLine[1])}" stroke="#7fbf94" stroke-width="2" stroke-dasharray="6 4"/>`+[2001,2013,2030].map(y=>`<text x="${X(y)}" y="195" font-size="11" text-anchor="middle">${y}</text>`).join('')+[lo,hi].map(v=>`<text x="0" y="${Y(v)+4}" font-size="11">${v.toFixed(1)}</text>`).join('');
+}catch(e){if(id===seq)$('place').textContent=e.message}
+}
+$('city').innerHTML=Object.keys(cities).map(c=>`<option>${c}</option>`).join('');
+$('city').onchange=()=>{$('list').textContent='';const n=$('city').value;map.setView(cities[n],11);load(...cities[n],n)};
+map.on('click',e=>load(+e.latlng.lat.toFixed(3),+e.latlng.lng.toFixed(3),`موقع ${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)}`));
+$('ask').onclick=async()=>{
+const id=seq;$('ask').disabled=true;$('out').textContent='جاري التحليل…';
+try{const j=await api('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sel)});if(id===seq)$('out').textContent=j.text}
+catch(e){if(id===seq)$('out').textContent=e.message}
+if(id===seq)$('ask').disabled=false};
+function bubble(text,me){const d=document.createElement('div');d.className=me?'msg me':'msg';d.textContent=text;$('log').append(d);$('log').scrollTop=1e9;return d}
+async function send(){
+const text=$('q').value.trim();if(!text||$('send').disabled)return;
+const id=seq,msgs=[...history,{role:'user',text}];$('q').value='';$('send').disabled=true;bubble(text,true);const wait=bubble('بيكتب…');
+try{const j=await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...sel,city:$('city').value,messages:msgs})});if(id!==seq)return;history=[...msgs,{role:'model',text:j.text}];rich(wait,j.text)}
+catch(e){if(id!==seq)return;wait.textContent=e.message}
+$('send').disabled=false}
+$('send').onclick=send;
+$('hot').onclick=async()=>{
+const city=$('city').value;$('hot').disabled=true;$('list').textContent='جاري قراءة صور القمر…';
+try{const rows=await api('/api/hotspots?city='+encodeURIComponent(city));
+if(city===$('city').value){$('list').textContent='';rows.forEach(r=>{const li=document.createElement('li'),b=document.createElement('button');b.textContent=`${r.name}: ${r.temp}°م`;b.style.margin='3px';b.onclick=()=>{map.setView([r.lat,r.lon],13);load(r.lat,r.lon,r.name)};li.append(b);$('list').append(li)})}}
+catch(e){if(city===$('city').value)$('list').textContent=e.message}
+$('hot').disabled=false};$('q').onkeydown=e=>{if(e.key=='Enter')send()};
+load(...cities['القاهرة'],'القاهرة');
+</script></body></html>
