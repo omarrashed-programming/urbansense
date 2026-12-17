@@ -1,7 +1,7 @@
 from app import app as application
 
 
-class PrefixMiddleware:
+class VercelPathFix:
     def __init__(self, wsgi_app):
         self.wsgi_app = wsgi_app
 
@@ -14,7 +14,8 @@ class PrefixMiddleware:
             if path.startswith(prefix + "/"):
                 environ["PATH_INFO"] = path[len(prefix) :]
                 break
+        environ["SCRIPT_NAME"] = ""
         return self.wsgi_app(environ, start_response)
 
 
-app = PrefixMiddleware(application)
+app = VercelPathFix(application)
