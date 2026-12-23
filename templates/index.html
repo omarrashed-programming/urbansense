@@ -242,7 +242,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   <a class="brand" href="/" aria-label="UrbanSense AI">
     <img src="{{ url_for('static', filename='images/urbansense-logo.png') }}" alt="UrbanSense AI" class="brand-logo">
   </a>
-  <div class="status-pill"><span class="dot"></span><span>MODIS + NASA POWER</span></div>
   <select id="city" aria-label="المدينة"></select>
   <label>تاريخ صورة القمر <input type="date" id="date" value="2026-08-01"></label>
 </div></header>
@@ -317,11 +316,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer.classList.co
 
 const cities={'القاهرة':[30.044,31.236],'الإسكندرية':[31.2,29.919],'المنصورة':[31.041,31.379],'أسيوط':[27.18,31.184],'الأقصر':[25.687,32.64],'أسوان':[24.089,32.9]};
 const map=L.map('map').setView(cities['القاهرة'],11);
-const streets=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri'});
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri'}).addTo(map);
 const gibs=(id,n)=>L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${id}/default/{time}/GoogleMapsCompatible_Level${n}/{z}/{y}/{x}.png`,{time:$('date').value,maxNativeZoom:n,opacity:.6,attribution:'NASA GIBS'});
 const lst=gibs('MODIS_Terra_Land_Surface_Temp_Day',7).addTo(map),ndvi=gibs('MODIS_Terra_NDVI_8Day',9);
-L.control.layers({'شوارع':streets,'قمر صناعي':sat},{'حرارة السطح':lst,'الغطاء النباتي':ndvi},{collapsed:false}).addTo(map);
+L.control.layers(null,{'حرارة السطح':lst,'الغطاء النباتي':ndvi},{collapsed:false}).addTo(map);
 $('date').onchange=()=>{[lst,ndvi].forEach(l=>{l.options.time=$('date').value;l.redraw()});showToast('تم تحديث تاريخ القمر الصناعي')};
 let sel,marker,data,seq=0,history=[];
 for(let y=2026;y<=2040;y++)$('year').add(new Option(y,y,y==2030,y==2030));
